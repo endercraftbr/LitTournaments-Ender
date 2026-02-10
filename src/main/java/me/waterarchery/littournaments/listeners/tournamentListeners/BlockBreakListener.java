@@ -41,27 +41,42 @@ public class BlockBreakListener implements Listener {
         TournamentHandler tournamentHandler = TournamentHandler.getInstance();
         Player player = event.getPlayer();
         Block block = event.getBlock();
+        Material blockType = block.getType();
+        
+        boolean isSugarCaneOrCactus = blockType == Material.SUGAR_CANE || blockType == Material.CACTUS;
         
         if (block.getBlockData() instanceof Ageable a) {
-            if (a.getAge() != a.getMaximumAge()) {
-                return;
+            // Cana-de-açúcar e cactos são tratados como blocos sólidos normais
+            if (isSugarCaneOrCactus) {
+                if (block.hasMetadata("TournamentPlacedBlock")) return;
+            } else {
+                // Para outras plantas Ageable, verificar idade máxima
+                if (a.getAge() != a.getMaximumAge()) {
+                    return;
+                }
             }
         } else {
-            if (block.hasMetadata("TournamentPlacedBlock") || (event.getBlock().getType().name().contains("ORE") && player.getInventory().getItemInMainHand().containsEnchantment(Enchantment.SILK_TOUCH))) return;
+            if (block.hasMetadata("TournamentPlacedBlock") || (blockType.name().contains("ORE") && player.getInventory().getItemInMainHand().containsEnchantment(Enchantment.SILK_TOUCH))) return;
         }
 
         World world = block.getWorld();
 
         List<Tournament> tournaments = tournamentHandler.getTournaments(BlockBreakTournament.class);
         for (Tournament tournament : tournaments) {
-            pointHandler.addPoint(player.getUniqueId(), tournament, world.getName(), block.getType().name(), 1);
+            pointHandler.addPoint(player.getUniqueId(), tournament, world.getName(), blockType.name(), 1);
         }
     }
 
     @EventHandler (priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
-        if (event.getBlock().getBlockData() instanceof Ageable) return;
-        event.getBlock().setMetadata("TournamentPlacedBlock", new FixedMetadataValue(LitTournaments.getInstance(), event.getPlayer().getName()));
+        Block block = event.getBlock();
+        Material blockType = block.getType();
+        boolean isSugarCaneOrCactus = blockType == Material.SUGAR_CANE || blockType == Material.CACTUS;
+        
+        // Cana-de-açúcar e cactos precisam da metadata, outras plantas Ageable não
+        if (block.getBlockData() instanceof Ageable && !isSugarCaneOrCactus) return;
+        
+        block.setMetadata("TournamentPlacedBlock", new FixedMetadataValue(LitTournaments.getInstance(), event.getPlayer().getName()));
     }
 
 }
