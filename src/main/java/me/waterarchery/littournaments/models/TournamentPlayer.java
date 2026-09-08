@@ -2,23 +2,24 @@ package me.waterarchery.littournaments.models;
 
 import lombok.Getter;
 import lombok.Setter;
-import me.waterarchery.littournaments.LitTournaments;
-import me.waterarchery.littournaments.database.Database;
+import lombok.extern.slf4j.Slf4j;
+import me.waterarchery.littournaments.database.TournamentDatabase;
 
-import java.util.HashMap;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
+@Slf4j
 @Getter
 @Setter
 public class TournamentPlayer {
 
     private final UUID uuid;
-    private final HashMap<Tournament, Long> tournamentValueMap = new HashMap<>();
+    private final ConcurrentHashMap<String, Long> tournamentValueMap = new ConcurrentHashMap<>();
     private boolean isLoading;
 
     public TournamentPlayer(UUID uuid) {
         this.uuid = uuid;
-        this.isLoading = true;
+        isLoading = true;
     }
 
     public UUID getUUID() {
@@ -26,21 +27,24 @@ public class TournamentPlayer {
     }
 
     public boolean isRegistered(Tournament tournament) {
-        return tournamentValueMap.containsKey(tournament);
+        return tournamentValueMap.containsKey(tournament.getIdentifier());
     }
 
     public void join(Tournament tournament) {
-        Database database = LitTournaments.getDatabase();
+        TournamentDatabase database = TournamentDatabase.getInstance();
         database.registerToTournament(uuid, tournament);
 
-        tournamentValueMap.put(tournament, 0L);
+        tournamentValueMap.put(tournament.getIdentifier(), 0L);
     }
 
     public void leave(Tournament tournament) {
-        Database database = LitTournaments.getDatabase();
+        TournamentDatabase database = TournamentDatabase.getInstance();
         database.deleteFromTournament(uuid, tournament);
 
-        tournamentValueMap.remove(tournament);
+        tournamentValueMap.remove(tournament.getIdentifier());
     }
 
+    public void setLoading(boolean loading) {
+        isLoading = loading;
+    }
 }

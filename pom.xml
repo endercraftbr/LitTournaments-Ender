@@ -6,7 +6,7 @@
 
     <groupId>me.waterarchery</groupId>
     <artifactId>LitTournaments</artifactId>
-    <version>1.4.3</version>
+    <version>2.0.10</version>
     <packaging>jar</packaging>
 
     <name>LitTournaments</name>
@@ -24,16 +24,16 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
+                <version>3.14.0</version>
                 <configuration>
                     <source>${java.version}</source>
                     <target>${java.version}</target>
                     <annotationProcessorPaths>
-                        <path>
+                        <annotationProcessorPath>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
-                            <version>${lombok.version}</version>
-                        </path>
+                            <version>1.18.42</version>
+                        </annotationProcessorPath>
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
@@ -41,6 +41,20 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
                 <version>3.6.0</version>
+                <!-- Override ASM so shading can read Java 25 class files (e.g. AnvilGUI's
+                     Wrapper26_R1, major version 69) bundled inside ChickenUtils 1.8.0. -->
+                <dependencies>
+                    <dependency>
+                        <groupId>org.ow2.asm</groupId>
+                        <artifactId>asm</artifactId>
+                        <version>9.9.1</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.ow2.asm</groupId>
+                        <artifactId>asm-commons</artifactId>
+                        <version>9.9.1</version>
+                    </dependency>
+                </dependencies>
                 <executions>
                     <execution>
                         <phase>package</phase>
@@ -52,31 +66,14 @@
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <relocations>
                                 <relocation>
-                                    <pattern>net.wesjd.anvilgui</pattern>
-                                    <shadedPattern>me.waterarchery.littournaments.utils.anvilgui</shadedPattern>
-                                </relocation>
-                                <relocation>
-                                    <pattern>org.bstats</pattern>
-                                    <shadedPattern>me.waterarchery.littournaments.utils.bstats</shadedPattern>
-                                </relocation>
-                                <relocation>
-                                    <pattern>dev.triumphteam.cmd</pattern>
-                                    <shadedPattern>me.waterarchery.littournaments.utils.cmd</shadedPattern>
-                                </relocation>
-                                <relocation>
                                     <pattern>org.jetbrains.annotations</pattern>
-                                    <shadedPattern>me.waterarchery.littournaments.utils.annotations</shadedPattern>
+                                    <shadedPattern>me.waterarchery.littournaments.libs.annotations</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>com.chickennw.utils</pattern>
+                                    <shadedPattern>me.waterarchery.littournaments.libs.utils</shadedPattern>
                                 </relocation>
                             </relocations>
-                            <filters>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludeDefaults>false</excludeDefaults>
-                                    <includes>
-                                        <include>me.waterarchery.litminions.utils.anvilgui</include>
-                                    </includes>
-                                </filter>
-                            </filters>
                         </configuration>
                     </execution>
                 </executions>
@@ -100,12 +97,9 @@
             <url>https://nexus.bencodez.com/repository/maven-public/</url>
         </repository>
         <repository>
-            <id>spigotmc-repo</id>
-            <url>https://hub.spigotmc.org/nexus/content/repositories/snapshots/</url>
-        </repository>
-        <repository>
-            <id>essentials-releases</id>
-            <url>https://repo.essentialsx.net/releases/</url>
+            <id>essentialsx-releases</id>
+            <name>EssentialsX API Repository</name>
+            <url>https://repo.essentialsx.net/releases</url>
         </repository>
         <repository>
             <id>papermc-repo</id>
@@ -139,11 +133,19 @@
     </repositories>
 
     <dependencies>
+        <!-- Spigot -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>1.21.8-R0.1-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- CrazyCrates Hook -->
         <dependency>
             <groupId>us.crazycrew.crazycrates</groupId>
             <artifactId>api</artifactId>
-            <version>0.7</version>
+            <version>0.8</version>
             <scope>provided</scope>
         </dependency>
 
@@ -159,7 +161,7 @@
         <dependency>
             <groupId>net.essentialsx</groupId>
             <artifactId>EssentialsX</artifactId>
-            <version>2.20.1</version>
+            <version>2.21.2</version>
             <scope>provided</scope>
         </dependency>
 
@@ -176,9 +178,7 @@
         <dependency>
             <groupId>su.nightexpress.excellentcrates</groupId>
             <artifactId>ExcellentCrates</artifactId>
-            <version>5.2.3.1</version>
-            <scope>system</scope>
-            <systemPath>${basedir}/libs/ExcellentCrates-5.2.3.1.jar</systemPath>
+            <version>6.6.1</version>
         </dependency>
 
         <!-- RivalHarvesterHoes Hook -->
@@ -230,50 +230,36 @@
             <version>0.10.2</version>
         </dependency>
 
-        <!-- Commands API -->
+        <!-- Utils -->
         <dependency>
-            <groupId>dev.triumphteam</groupId>
-            <artifactId>triumph-cmd-bukkit</artifactId>
-            <version>2.0.0-SNAPSHOT</version>
+            <groupId>com.github.Chicken-Network-MC</groupId>
+            <artifactId>ChickenUtils</artifactId>
+            <version>1.8.0</version>
         </dependency>
 
-        <!-- Spigot -->
+        <!-- Database -->
         <dependency>
-            <groupId>org.spigotmc</groupId>
-            <artifactId>spigot-api</artifactId>
-            <version>1.21-R0.1-SNAPSHOT</version>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>6.6.13.Final</version>
             <scope>provided</scope>
         </dependency>
-
-        <!-- bStats Hook -->
         <dependency>
-            <groupId>org.bstats</groupId>
-            <artifactId>bstats-bukkit</artifactId>
-            <version>3.0.2</version>
-            <scope>compile</scope>
-        </dependency>
-
-        <!-- LitLibs -->
-        <dependency>
-            <groupId>com.github.WaterArchery</groupId>
-            <artifactId>LitLibs</artifactId>
-            <version>1.2.3</version>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-hikaricp</artifactId>
+            <version>6.6.13.Final</version>
             <scope>provided</scope>
         </dependency>
-
-        <!-- MySQL -->
         <dependency>
-            <groupId>org.mariadb.jdbc</groupId>
-            <artifactId>mariadb-java-client</artifactId>
-            <version>3.5.2</version>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.3.232</version>
             <scope>provided</scope>
         </dependency>
-
-        <!-- HikariCP -->
         <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
-            <version>6.0.0</version>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.4.0</version>
             <scope>provided</scope>
         </dependency>
 
@@ -292,10 +278,12 @@
             <version>6.0.54</version>
             <scope>provided</scope>
         </dependency>
+
+        <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>${lombok.version}</version>
+                            <version>${lombok.version}</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>

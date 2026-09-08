@@ -1,179 +1,190 @@
 package me.waterarchery.littournaments.guis;
 
-import me.waterarchery.litlibs.LitLibs;
-import me.waterarchery.litlibs.configuration.ConfigManager;
-import me.waterarchery.litlibs.libs.adventure.text.Component;
-import me.waterarchery.litlibs.libs.gui.builder.item.ItemBuilder;
-import me.waterarchery.litlibs.libs.gui.guis.BaseGui;
-import me.waterarchery.litlibs.libs.gui.guis.Gui;
-import me.waterarchery.litlibs.libs.gui.guis.GuiItem;
-import me.waterarchery.littournaments.LitTournaments;
-import me.waterarchery.littournaments.handlers.*;
+import com.chickennw.utils.libs.gui.components.GuiAction;
+import com.chickennw.utils.libs.gui.guis.GuiItem;
+import com.chickennw.utils.managers.MenuManager;
+import com.chickennw.utils.models.menus.constants.MenuType;
+import com.chickennw.utils.models.menus.triumph.TriumphMenuWrapper;
+import com.chickennw.utils.models.menus.triumph.item.TriumphItemHolder;
+import com.chickennw.utils.utils.ChatUtils;
+import com.chickennw.utils.utils.ConfigUtils;
+import com.chickennw.utils.utils.SoundUtils;
+import lombok.extern.slf4j.Slf4j;
+import me.waterarchery.littournaments.configurations.LangFile;
+import me.waterarchery.littournaments.configurations.ConfigFile;
+import me.waterarchery.littournaments.configurations.SoundsFile;
+import me.waterarchery.littournaments.configurations.menus.TournamentMenuFile;
+import me.waterarchery.littournaments.managers.PlayerManager;
+import me.waterarchery.littournaments.managers.TournamentManager;
+import me.waterarchery.littournaments.managers.ValueManager;
 import me.waterarchery.littournaments.models.Tournament;
 import me.waterarchery.littournaments.models.TournamentPlayer;
-import org.bukkit.Material;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
-import org.bukkit.inventory.ItemFlag;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.text.NumberFormat;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
+import java.util.*;
+import java.util.function.Function;
 
-public class TournamentGUI {
+@Slf4j
+public class TournamentGUI extends TriumphMenuWrapper {
 
     private static final NumberFormat numberFormat = NumberFormat.getInstance(Locale.US);
+    private final Player player;
+    private final TournamentPlayer tournamentPlayer;
 
-    public static BaseGui of(Player player) {
-        GUIHandler guiHandler = GUIHandler.getInstance();
-        ConfigManager manager = FileHandler.getTournamentMenu();
-        LitLibs libs = LitTournaments.getLitLibs();
-        
-        if (libs == null) {
-            return null;
-        }
-        
-        FileConfiguration yml = manager.getYml();
-        PlayerHandler playerHandler = PlayerHandler.getInstance();
-        TournamentHandler tournamentHandler = TournamentHandler.getInstance();
-        TournamentPlayer tournamentPlayer = playerHandler.getPlayer(player.getUniqueId());
-
-        String title = guiHandler.getMenuTitle(manager);
-        int size = guiHandler.getMenuSize(manager);
-        boolean disableRightClick = LitTournaments.getInstance().getConfig().getBoolean("DisableLeaderboardWithRightClick", false);
-
-        Gui gui = Gui.gui()
-                .title(Component.text(title))
-                .rows(size)
-                .disableAllInteractions()
-                .create();
-
-        // Filling GUI
-        guiHandler.fillGUI(yml, gui, manager);
-
-        // Adding decoration items into GUI
-        guiHandler.decorateGUI(yml, gui, manager);
-
-        // Adding tournament items into GUI
-        for (String tournamentName : Objects.requireNonNull(yml.getConfigurationSection("Items")).getKeys(false)) {
-            Tournament tournament = tournamentHandler.getTournament(tournamentName);
-            if (tournament == null) {
-                libs.getLogger().error(String.format(
-                        "You used %s in the tournament menu but there is no tournament that has its id", tournamentName));
-                continue;
-            }
-
-            ItemStack itemStack = guiHandler.craftItemStack(manager, tournamentName, "Items", null);
-            int slot = yml.getInt("Items." + tournamentName + ".Slot");
-
-            if (!tournament.isActive()) {
-                itemStack.setType(Material.BARRIER);
-            }
-
-            boolean hideAttributes = yml.getBoolean("Items." + tournamentName + ".HideAttributes");
-            parseLore(itemStack, tournamentPlayer, tournament);
-
-            boolean glowItemIfJoined = tournament.getYamlConfiguration().getBoolean("GlowItemIfJoined", true);
-
-            GuiItem guiItem = ItemBuilder.from(itemStack)
-                    .flags(ItemFlag.HIDE_ATTRIBUTES)
-                    .glow(glowItemIfJoined && tournamentPlayer.isRegistered(tournament))
-                    .asGuiItem(event -> handleTournamentItemClick(
-                            event.getClick(), player, tournament, tournamentPlayer, gui, libs, disableRightClick));
-
-            gui.setItem(slot, guiItem);
-        }
-
-        return gui;
+    public TournamentGUI(Player player) {
+        super(ConfigUtils.get(TournamentMenuFile.class), MenuType.SIMPLE);
+        this.player = player;
+        this.tournamentPlayer = PlayerManager.getInstance().getPlayer(player.getUniqueId());
     }
 
-    private static void handleTournamentItemClick(ClickType click, Player player, Tournament tournament,
-                                                  TournamentPlayer tournamentPlayer, Gui gui, LitLibs libs,
-                                                  boolean disableRightClick) {
-        if (isRightClick(click) && !disableRightClick) {
-            LeaderboardGUI.openMenu(player, tournament, false);
+    @Override
+    public List<TriumphItemHolder> getMenuItems(OfflinePlayer offlinePlayer) {
+        List<TriumphItemHolder> items = new ArrayList<>();
+        MenuManager menuManager = MenuManager.getInstance();
+
+        menuConfiguration.getItems().forEach((key, menuItem) -> {
+            try {
+                Tournament tournament = TournamentManager.getInstance().getTournament(key);
+                ItemStack itemStack = menuManager.parseMenuItem(offlinePlayer, menuItem, placeholderParser());
+
+                if (tournament != null) parseLore(itemStack, tournament);
+
+                GuiItem guiItem = new GuiItem(itemStack, event -> handleClick(event, tournament));
+                items.add(new TriumphItemHolder(guiItem, parseSlots(menuItem.getSymbol())));
+            } catch (Exception ex) {
+                log.error("Couldn't create tournament menu item: {}", key, ex);
+            }
+        });
+
+        return items;
+    }
+
+    private void handleClick(InventoryClickEvent event, Tournament tournament) {
+        event.setCancelled(true);
+        if (tournament == null) return;
+
+        SoundsFile soundsFile = ConfigUtils.get(SoundsFile.class);
+        LangFile langFile = ConfigUtils.get(LangFile.class);
+
+        if (isRightClick(event.getClick())) {
+            if (!ConfigUtils.get(ConfigFile.class).isDisableLeaderboardWithRightClick()) {
+                new LeaderboardGUI(player, tournament).openAsync(player);
+            }
             return;
         }
 
-        if (isLeftClick(click)) {
+        if (isLeftClick(event.getClick())) {
             if (tournamentPlayer.isRegistered(tournament)) {
-                LeaderboardGUI.openMenu(player, tournament, false);
+                new LeaderboardGUI(player, tournament).openAsync(player);
             } else {
                 tournamentPlayer.join(tournament);
-                libs.getSoundHandler().sendSound(player, "Sounds.SuccessfullyJoined");
-                libs.getMessageHandler().sendLangMessage(player, "SuccessfullyRegistered");
-                gui.update();
+                ChatUtils.sendPrefixedMessage(player, langFile.getSuccessfullyRegistered());
+                SoundUtils.sendSoundRaw(player, soundsFile.getSuccessfullyJoined());
+                redraw();
             }
         }
     }
 
-    private static boolean isRightClick(ClickType click) {
-        return click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT;
+    private boolean isRightClick(ClickType clickType) {
+        return clickType == ClickType.RIGHT || clickType == ClickType.SHIFT_RIGHT;
     }
 
-    private static boolean isLeftClick(ClickType click) {
-        return click == ClickType.LEFT || click == ClickType.SHIFT_LEFT;
+    private boolean isLeftClick(ClickType clickType) {
+        return clickType == ClickType.LEFT || clickType == ClickType.SHIFT_LEFT;
     }
 
-    private static void parseLore(ItemStack itemStack, TournamentPlayer tournamentPlayer, Tournament tournament) {
-        ValueHandler valueHandler = ValueHandler.getInstance();
+    private void redraw() {
+        if (cachedGui == null) return;
+        createItems(player);
+        cachedGui.update();
+    }
+
+    @Override
+    public Function<String, String> placeholderParser() {
+        return part -> part;
+    }
+
+    @Override
+    public Runnable nextPageRunnable() {
+        return () -> {};
+    }
+
+    @Override
+    public Runnable previousPageRunnable() {
+        return () -> {};
+    }
+
+    @Override
+    public HashMap<String, GuiAction<InventoryClickEvent>> premadeGuiActions() {
+        return new HashMap<>();
+    }
+
+    @Override
+    public GuiAction<InventoryClickEvent> getDefaultClickAction() {
+        return event -> event.setCancelled(true);
+    }
+
+    @Override
+    public GuiAction<InventoryClickEvent> getDefaultTopClickAction() {
+        return event -> event.setCancelled(true);
+    }
+
+    @Override
+    public GuiAction<InventoryCloseEvent> getCloseGuiAction() {
+        return null;
+    }
+
+    private void parseLore(ItemStack itemStack, Tournament tournament) {
+        ValueManager valueManager = ValueManager.getInstance();
         ItemMeta itemMeta = itemStack.getItemMeta();
+        List<String> lore = new ArrayList<>();
 
-        if (itemMeta != null && itemMeta.hasLore()) {
-            List<String> lore = new ArrayList<>();
+        if (itemMeta == null || itemMeta.getLore() == null) return;
 
-            for (String part : Objects.requireNonNull(itemMeta.getLore())) {
-                String position = valueHandler.getPlayerPosition(tournamentPlayer, tournament);
-                String score = valueHandler.getPlayerScore(tournamentPlayer, tournament);
-                String remainingTime = valueHandler.getRemainingTime(tournament);
-                
-                part = part.replace("%position%", position != null ? position : "Carregando...")
-                        .replace("%stat%", score != null ? score : "0")
-                        .replace("%remaining_time%", remainingTime != null ? remainingTime : "Carregando...");
+        for (String part : itemMeta.getLore()) {
+            String position = valueManager.getPlayerPosition(tournamentPlayer, tournament);
+            String score = valueManager.getPlayerScore(tournamentPlayer, tournament);
+            String remainingTime = valueManager.getRemainingTime(tournament);
+            part = part.replace("%position%", position == null ? "Carregando..." : ChatUtils.colorizeLegacy(position))
+                    .replace("%stat%", score == null ? "0" : ChatUtils.colorizeLegacy(score))
+                    .replace("%remaining_time%", remainingTime == null ? "Carregando..." : ChatUtils.colorizeLegacy(remainingTime));
 
-                List<String> otherPlaceholders = getPlaceholders(part);
+            List<String> otherPlaceholders = getPlaceholders(part);
 
-                for (String placeholder : otherPlaceholders) {
-                    if (placeholder.contains("leader_score_formatted_")) {
-                        int pos = Integer.parseInt(placeholder
-                                .replace("leader_score_formatted_", "")
-                                .replace("%", ""));
+            for (String placeholder : otherPlaceholders) {
+                if (placeholder.contains("leader_score_formatted_")) {
+                    int pos = Integer.parseInt(placeholder.replace("leader_score_formatted_", "").replace("%", ""));
 
-                        String formattedScore = numberFormat.format(valueHandler.getPlayerScoreWithPosition(pos, tournament));
-                        part = part.replace(placeholder, formattedScore != null ? formattedScore : "0");
-                    }
-                    else if (placeholder.contains("leader_score_")) {
-                        int pos = Integer.parseInt(placeholder
-                                .replace("leader_score_", "")
-                                .replace("%", ""));
+                    String score = numberFormat.format(valueManager.getPlayerScoreWithPosition(pos, tournament));
+                    part = part.replace(placeholder, score);
+                } else if (placeholder.contains("leader_score_")) {
+                    int pos = Integer.parseInt(placeholder.replace("leader_score_", "").replace("%", ""));
 
-                        String leaderScore = String.valueOf(valueHandler.getPlayerScoreWithPosition(pos, tournament));
-                        part = part.replace(placeholder, leaderScore != null ? leaderScore : "0");
-                    }
-                    if (placeholder.contains("leader_name_")) {
-                        int pos = Integer.parseInt(placeholder
-                                .replace("leader_name_", "")
-                                .replace("%", ""));
-
-                        String playerName = valueHandler.getPlayerNameWithPosition(pos, tournament);
-                        part = part.replace(placeholder, playerName != null ? playerName : "Carregando...");
-                    }
+                    String score = String.valueOf(valueManager.getPlayerScoreWithPosition(pos, tournament));
+                    part = part.replace(placeholder, score);
                 }
+                if (placeholder.contains("leader_name_")) {
+                    int pos = Integer.parseInt(placeholder.replace("leader_name_", "").replace("%", ""));
 
-                lore.add(part);
+                    part = part.replace(placeholder, valueManager.getPlayerNameWithPosition(pos, tournament));
+                }
             }
 
-            itemMeta.setLore(lore);
-            itemStack.setItemMeta(itemMeta);
+            lore.add(part);
         }
+
+        itemMeta.setLore(lore);
+        itemStack.setItemMeta(itemMeta);
     }
 
-    private static List<String> getPlaceholders(String part) {
+    private List<String> getPlaceholders(String part) {
         List<String> placeholders = new ArrayList<>();
         boolean found = false;
         StringBuilder placeholder = new StringBuilder();
@@ -185,8 +196,7 @@ public class TournamentGUI {
                     placeholders.add(placeholder.toString());
                     found = false;
                     placeholder = new StringBuilder();
-                }
-                else {
+                } else {
                     found = true;
                 }
             }
@@ -197,5 +207,4 @@ public class TournamentGUI {
 
         return placeholders;
     }
-
 }

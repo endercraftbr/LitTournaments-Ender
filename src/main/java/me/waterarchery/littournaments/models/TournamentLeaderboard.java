@@ -1,10 +1,11 @@
 package me.waterarchery.littournaments.models;
 
+import com.chickennw.utils.ChickenUtils;
+import com.chickennw.utils.libs.folia.wrapper.task.WrappedTask;
+import com.chickennw.utils.utils.ConfigUtils;
 import lombok.Getter;
-import me.waterarchery.littournaments.LitTournaments;
-import me.waterarchery.littournaments.database.Database;
-import org.bukkit.Bukkit;
-import org.bukkit.scheduler.BukkitTask;
+import me.waterarchery.littournaments.configurations.ConfigFile;
+import me.waterarchery.littournaments.database.TournamentDatabase;
 
 import java.util.HashMap;
 import java.util.Optional;
@@ -14,7 +15,7 @@ public class TournamentLeaderboard {
 
     private final Tournament tournament;
     private final HashMap<Integer, TournamentValue> leaderboard = new HashMap<>();
-    private BukkitTask refreshTask;
+    private WrappedTask refreshTask;
 
     public TournamentLeaderboard(Tournament tournament) {
         this.tournament = tournament;
@@ -37,11 +38,11 @@ public class TournamentLeaderboard {
     public void startRefreshTask() {
         if (refreshTask != null) refreshTask.cancel();
 
-        LitTournaments instance = LitTournaments.getInstance();
-        long taskInterval = instance.getConfig().getLong("LeaderboardRefresh") * 20L;
+        ConfigFile config = ConfigUtils.get(ConfigFile.class);
+        int taskInterval = config.getLeaderboardRefresh() * 20;
 
-        refreshTask = Bukkit.getScheduler().runTaskTimerAsynchronously(LitTournaments.getInstance(), () -> {
-            Database database = LitTournaments.getDatabase();
+        refreshTask = ChickenUtils.getFoliaLib().getScheduler().runTimerAsync(() -> {
+            TournamentDatabase database = TournamentDatabase.getInstance();
             database.reloadLeaderboard(tournament);
         }, taskInterval, taskInterval);
     }
@@ -54,5 +55,4 @@ public class TournamentLeaderboard {
     public void clear() {
         leaderboard.clear();
     }
-
 }

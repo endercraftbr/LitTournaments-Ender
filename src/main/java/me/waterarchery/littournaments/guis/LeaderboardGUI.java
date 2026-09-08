@@ -1,197 +1,150 @@
 package me.waterarchery.littournaments.guis;
 
-import me.waterarchery.litlibs.LitLibs;
-import me.waterarchery.litlibs.configuration.ConfigManager;
-import me.waterarchery.litlibs.libs.adventure.text.Component;
-import me.waterarchery.litlibs.libs.gui.builder.item.ItemBuilder;
-import me.waterarchery.litlibs.libs.gui.guis.Gui;
-import me.waterarchery.litlibs.libs.gui.guis.GuiItem;
-import me.waterarchery.litlibs.libs.gui.guis.PaginatedGui;
-import me.waterarchery.littournaments.LitTournaments;
-import me.waterarchery.littournaments.handlers.*;
+import com.chickennw.utils.configurations.menu.triumph.MenuFiller;
+import com.chickennw.utils.configurations.menu.triumph.SymboledMenuItem;
+import com.chickennw.utils.libs.gui.builder.item.ItemBuilder;
+import com.chickennw.utils.libs.gui.components.GuiAction;
+import com.chickennw.utils.libs.gui.guis.GuiItem;
+import com.chickennw.utils.libs.gui.guis.PaginatedGui;
+import com.chickennw.utils.managers.MenuManager;
+import com.chickennw.utils.models.menus.constants.MenuType;
+import com.chickennw.utils.models.menus.triumph.TriumphMenuWrapper;
+import com.chickennw.utils.utils.ConfigUtils;
+import me.waterarchery.littournaments.configurations.menus.LeaderboardMenuFile;
 import me.waterarchery.littournaments.models.Tournament;
-import me.waterarchery.littournaments.models.TournamentPlayer;
 import me.waterarchery.littournaments.models.TournamentValue;
+import me.waterarchery.littournaments.utils.PlaceholderUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemFlag;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
-public class LeaderboardGUI {
+public class LeaderboardGUI extends TriumphMenuWrapper {
 
-    private static final int PLAYER_ITEMS_BATCH_SIZE = 5;
-    private static final Map<UUID, ItemStack> playerTemplateCache = new ConcurrentHashMap<>();
+    private final Player player;
+    private final Tournament tournament;
     private static final Map<UUID, String> playerNameCache = new ConcurrentHashMap<>();
 
-    public static void openMenu(Player player, Tournament tournament, boolean sendMessage) {
-        GUIHandler guiHandler = GUIHandler.getInstance();
-        ConfigManager manager = FileHandler.getLeaderboardMenu();
-        FileConfiguration yml = manager.getYml();
-        LitLibs libs = LitTournaments.getLitLibs();
-
-        if (sendMessage) libs.getMessageHandler().sendLangMessage(player, "LoadingLeaderboard");
-
-        int ownPlayerSlot = yml.getInt("Items.ownPlayer.Slot");
-        PaginatedGui gui = buildShell(guiHandler, manager, yml, tournament, ownPlayerSlot);
-        gui.clearPageItems();
-        gui.open(player);
-
-        Bukkit.getScheduler().runTaskAsynchronously(LitTournaments.getInstance(), () -> {
-            GuiItem ownPlayerItem = buildOwnPlayerItem(guiHandler, manager, player, tournament);
-            List<LeaderboardEntry> playerSnapshot = getPlayerSnapshot(tournament);
-
-            Bukkit.getScheduler().runTask(LitTournaments.getInstance(), () -> {
-                if (!isMenuStillOpen(player, gui)) return;
-
-                gui.setItem(ownPlayerSlot, ownPlayerItem);
-                gui.update();
-                loadPlayerItemsInBatches(player, gui, guiHandler, manager, playerSnapshot, 0);
-            });
-        });
+    public LeaderboardGUI(Player player, Tournament tournament) {
+        super(ConfigUtils.get(LeaderboardMenuFile.class), MenuType.PAGINATED);
+        this.player = player;
+        this.tournament = tournament;
     }
 
-    private static PaginatedGui buildShell(GUIHandler guiHandler, ConfigManager manager,
-                                           FileConfiguration yml, Tournament tournament, int ownPlayerSlot) {
-        String title = guiHandler.getMenuTitle(manager).replace("%tournament%", tournament.getCoolName());
-        int size = guiHandler.getMenuSize(manager);
+    @Override
+    public void createItems(OfflinePlayer offlinePlayer) {
+        super.createItems(offlinePlayer);
+        if (!(cachedGui instanceof PaginatedGui gui)) return;
 
-        PaginatedGui gui = Gui.paginated()
-                .title(Component.text(title))
-                .rows(size)
-                .disableAllInteractions()
-                .create();
+        MenuManager menuManager = MenuManager.getInstance();
+        SymboledMenuItem template = menuConfiguration.getTemplateItem();
+        if (template == null) return;
+        List<Integer> templateSlots = parseSlots(template.getSymbol());
 
-        ItemStack nextPageItem = guiHandler.craftItemStack(manager, "nextPage", "Items", null);
-        ItemStack previousPageItem = guiHandler.craftItemStack(manager, "previousPage", "Items", null);
-        int nextPageSlot = yml.getInt("Items.nextPage.Slot");
-        int previousPageSlot = yml.getInt("Items.previousPage.Slot");
-
-        gui.setItem(nextPageSlot, ItemBuilder.from(nextPageItem).asGuiItem(event -> gui.next()));
-        gui.setItem(previousPageSlot, ItemBuilder.from(previousPageItem).asGuiItem(event -> gui.previous()));
-        guiHandler.decorateGUI(yml, gui, manager);
-
-        ItemStack loadingItem = new ItemStack(Material.CLOCK);
-        ItemMeta loadingMeta = loadingItem.getItemMeta();
-        if (loadingMeta != null) {
-            loadingMeta.setDisplayName("§7Carregando...");
-            loadingMeta.setLore(List.of("§7Aguarde enquanto os jogadores são carregados."));
-            loadingItem.setItemMeta(loadingMeta);
-        }
-        gui.setItem(ownPlayerSlot, ItemBuilder.from(loadingItem).asGuiItem());
-
-        return gui;
-    }
-
-    private static GuiItem buildOwnPlayerItem(GUIHandler guiHandler, ConfigManager manager,
-                                              Player player, Tournament tournament) {
-        PlayerHandler playerHandler = PlayerHandler.getInstance();
-        ValueHandler valueHandler = ValueHandler.getInstance();
-
-        ItemStack ownPlayer = guiHandler.craftItemStack(manager, "ownPlayer", "Items", player.getUniqueId());
-        TournamentPlayer tournamentPlayer = playerHandler.getPlayer(player.getUniqueId());
-        String score = valueHandler.getPlayerScore(tournamentPlayer, tournament);
-        String pos = valueHandler.getPlayerPosition(tournamentPlayer, tournament);
-
-        parseItemLore(ownPlayer, getPlayerName(player), score, pos);
-        return ItemBuilder.from(ownPlayer).asGuiItem();
-    }
-
-    private static List<LeaderboardEntry> getPlayerSnapshot(Tournament tournament) {
-        List<LeaderboardEntry> snapshot = new ArrayList<>();
-        int limit = LitTournaments.getInstance().getConfig().getInt("LeaderboardLimit");
-
-        for (int position = 1; position <= limit; position++) {
-            TournamentValue value = tournament.getLeaderboard().getPlayer(position).orElse(null);
-            if (value != null) snapshot.add(new LeaderboardEntry(value, position));
-        }
-
-        return snapshot;
-    }
-
-    private static void loadPlayerItemsInBatches(Player player, PaginatedGui gui, GUIHandler guiHandler,
-                                                 ConfigManager manager, List<LeaderboardEntry> snapshot,
-                                                 int startIndex) {
-        if (startIndex >= snapshot.size() || !isMenuStillOpen(player, gui)) return;
-
-        Bukkit.getScheduler().runTaskAsynchronously(LitTournaments.getInstance(), () -> {
-            List<GuiItem> batchItems = new ArrayList<>();
-            int endIndex = Math.min(startIndex + PLAYER_ITEMS_BATCH_SIZE, snapshot.size());
-
-            for (int i = startIndex; i < endIndex; i++) {
-                LeaderboardEntry entry = snapshot.get(i);
-                TournamentValue value = entry.value();
-                ItemStack itemStack = getCachedPlayerTemplate(guiHandler, manager, value.getUuid());
-                String playerName = getCachedPlayerName(value.getUuid());
-
-                parseItemLore(itemStack, playerName, String.valueOf(value.getValue()), String.valueOf(entry.position()));
-
-                GuiItem guiItem = ItemBuilder.from(itemStack)
-                        .flags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS)
-                        .asGuiItem();
-                batchItems.add(guiItem);
+        MenuFiller filler = menuConfiguration.getFiller();
+        if (filler != null && filler.isEnabled()) {
+            ItemStack fillerStack = menuManager.parseMenuItem(null, filler.getFillerItem(), null);
+            int totalSlots = menuConfiguration.getPattern().size() * 9;
+            for (int slot = 0; slot < totalSlots; slot++) {
+                if (templateSlots.contains(slot) || gui.getGuiItems().containsKey(slot)) continue;
+                gui.setItem(slot, new GuiItem(fillerStack));
             }
+        }
 
-            Bukkit.getScheduler().runTask(LitTournaments.getInstance(), () -> {
-                if (!isMenuStillOpen(player, gui)) return;
+        gui.setPageSize(templateSlots.size());
+        int position = 1;
+        for (Map.Entry<Integer, TournamentValue> entry : tournament.getLeaderboard().getLeaderboard().entrySet()) {
+            TournamentValue tournamentValue = entry.getValue();
+            OfflinePlayer leaderboardPlayer = Bukkit.getOfflinePlayer(tournamentValue.getUuid());
+            String playerName = getCachedPlayerName(leaderboardPlayer);
 
-                for (GuiItem item : batchItems) {
-                    gui.addItem(item);
-                }
-                gui.update();
+            ItemStack itemStack = menuManager.parseMenuItem(leaderboardPlayer, template, placeholderParser());
+            applyLeaderboardPlaceholders(itemStack, playerName, tournamentValue, position);
 
-                Bukkit.getScheduler().runTaskLater(LitTournaments.getInstance(), () ->
-                        loadPlayerItemsInBatches(player, gui, guiHandler, manager, snapshot, endIndex), 1L);
-            });
+            gui.addItem(ItemBuilder.from(itemStack).asGuiItem(event -> event.setCancelled(true)));
+            position++;
+        }
+    }
+
+    private String getCachedPlayerName(OfflinePlayer player) {
+        if (player == null) return "Desconhecido";
+        return playerNameCache.computeIfAbsent(player.getUniqueId(), ignored -> {
+            String name = player.getName();
+            return name == null || name.isBlank() ? ignored.toString().substring(0, 8) : name;
         });
     }
 
-    private static ItemStack getCachedPlayerTemplate(GUIHandler guiHandler, ConfigManager manager, UUID uuid) {
-        return playerTemplateCache.computeIfAbsent(uuid,
-                playerUuid -> guiHandler.craftItemStack(manager, "playerTemplate", "Items", playerUuid)).clone();
-    }
-
-    private static String getCachedPlayerName(UUID uuid) {
-        return playerNameCache.computeIfAbsent(uuid, playerUuid -> {
-            OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(playerUuid);
-            return getPlayerName(offlinePlayer);
-        });
-    }
-
-    private static String getPlayerName(OfflinePlayer player) {
-        if (player == null || player.getName() == null) return "Desconhecido";
-        return player.getName();
-    }
-
-    private static boolean isMenuStillOpen(Player player, PaginatedGui gui) {
-        return player.isOnline() && player.getOpenInventory().getTopInventory().equals(gui.getInventory());
-    }
-
-    private static void parseItemLore(ItemStack itemStack, String playerName, String value, String pos) {
+    private void applyLeaderboardPlaceholders(ItemStack itemStack, String playerName, TournamentValue tournamentValue, int position) {
         ItemMeta itemMeta = itemStack.getItemMeta();
-        List<String> newLore = new ArrayList<>();
+        if (itemMeta == null) return;
 
-        assert itemMeta != null;
-        itemMeta.setDisplayName(itemMeta.getDisplayName().replace("%player%", playerName));
+        String itemName = itemMeta.getDisplayName();
+        if (playerName != null && !itemName.equalsIgnoreCase("none")) {
+            itemMeta.setDisplayName(itemName.replace("%player-name%", playerName));
+        }
 
-        itemMeta.getLore().forEach(part -> newLore.add(part
-                .replace("%name%", playerName)
-                .replace("%stat%", value)
-                .replace("%position%", pos)));
-        itemMeta.setLore(newLore);
+        List<String> oldLore = itemMeta.getLore();
+        if (oldLore != null) {
+            List<String> lore = new java.util.ArrayList<>();
+            for (String part : oldLore) {
+                part = PlaceholderUtils.parseTournamentLeaderboardPlaceholders(part, tournamentValue, position);
+                if (playerName != null) part = part.replace("%player-name%", playerName);
+                lore.add(part);
+            }
+            itemMeta.setLore(lore);
+        }
+
         itemStack.setItemMeta(itemMeta);
     }
 
-    private record LeaderboardEntry(TournamentValue value, int position) {
+    @Override
+    public Function<String, String> placeholderParser() {
+        return placeholder -> PlaceholderUtils.parseTournamentPlaceholders(placeholder, tournament);
     }
 
+    @Override
+    public Runnable nextPageRunnable() {
+        return () -> {
+            super.createItems(player);
+            update();
+        };
+    }
+
+    @Override
+    public Runnable previousPageRunnable() {
+        return () -> {
+            super.createItems(player);
+            update();
+        };
+    }
+
+    @Override
+    public HashMap<String, GuiAction<InventoryClickEvent>> premadeGuiActions() {
+        return new HashMap<>();
+    }
+
+    @Override
+    public GuiAction<InventoryClickEvent> getDefaultClickAction() {
+        return event -> event.setCancelled(true);
+    }
+
+    @Override
+    public GuiAction<InventoryClickEvent> getDefaultTopClickAction() {
+        return event -> event.setCancelled(true);
+    }
+
+    @Override
+    public GuiAction<InventoryCloseEvent> getCloseGuiAction() {
+        return null;
+    }
 }
