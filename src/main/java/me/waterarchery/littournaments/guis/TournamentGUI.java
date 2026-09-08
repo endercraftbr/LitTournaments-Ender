@@ -162,13 +162,13 @@ public class TournamentGUI extends TriumphMenuWrapper {
                 if (placeholder.contains("leader_score_formatted_")) {
                     int pos = Integer.parseInt(placeholder.replace("leader_score_formatted_", "").replace("%", ""));
 
-                    String score = numberFormat.format(valueManager.getPlayerScoreWithPosition(pos, tournament));
-                    part = part.replace(placeholder, score);
+                    String formattedScore = numberFormat.format(valueManager.getPlayerScoreWithPosition(pos, tournament));
+                    part = part.replace(placeholder, formattedScore);
                 } else if (placeholder.contains("leader_score_")) {
                     int pos = Integer.parseInt(placeholder.replace("leader_score_", "").replace("%", ""));
 
-                    String score = String.valueOf(valueManager.getPlayerScoreWithPosition(pos, tournament));
-                    part = part.replace(placeholder, score);
+                    String leaderScore = String.valueOf(valueManager.getPlayerScoreWithPosition(pos, tournament));
+                    part = part.replace(placeholder, leaderScore);
                 }
                 if (placeholder.contains("leader_name_")) {
                     int pos = Integer.parseInt(placeholder.replace("leader_name_", "").replace("%", ""));
