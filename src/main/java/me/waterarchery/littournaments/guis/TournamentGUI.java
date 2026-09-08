@@ -83,30 +83,41 @@ public class TournamentGUI {
             GuiItem guiItem = ItemBuilder.from(itemStack)
                     .flags(ItemFlag.HIDE_ATTRIBUTES)
                     .glow(glowItemIfJoined && tournamentPlayer.isRegistered(tournament))
-                    .asGuiItem(event -> {
-                        if (event.getClick() == ClickType.RIGHT && !disableRightClick) {
-                            player.closeInventory();
-                            LeaderboardGUI.openMenu(player, tournament, true);
-                        }
-                        else  {
-                            if (tournamentPlayer.isRegistered(tournament)) {
-                                libs.getMessageHandler().sendLangMessage(player, "AlreadyJoined");
-                                libs.getSoundHandler().sendSound(player, "Sounds.AlreadyJoined");
-                                player.closeInventory();
-                            }
-                            else {
-                                tournamentPlayer.join(tournament);
-                                libs.getSoundHandler().sendSound(player, "Sounds.SuccessfullyJoined");
-                                libs.getMessageHandler().sendLangMessage(player, "SuccessfullyRegistered");
-                                gui.update();
-                            }
-                        }
-                    });
+                    .asGuiItem(event -> handleTournamentItemClick(
+                            event.getClick(), player, tournament, tournamentPlayer, gui, libs, disableRightClick));
 
             gui.setItem(slot, guiItem);
         }
 
         return gui;
+    }
+
+    private static void handleTournamentItemClick(ClickType click, Player player, Tournament tournament,
+                                                  TournamentPlayer tournamentPlayer, Gui gui, LitLibs libs,
+                                                  boolean disableRightClick) {
+        if (isRightClick(click) && !disableRightClick) {
+            LeaderboardGUI.openMenu(player, tournament, false);
+            return;
+        }
+
+        if (isLeftClick(click)) {
+            if (tournamentPlayer.isRegistered(tournament)) {
+                LeaderboardGUI.openMenu(player, tournament, false);
+            } else {
+                tournamentPlayer.join(tournament);
+                libs.getSoundHandler().sendSound(player, "Sounds.SuccessfullyJoined");
+                libs.getMessageHandler().sendLangMessage(player, "SuccessfullyRegistered");
+                gui.update();
+            }
+        }
+    }
+
+    private static boolean isRightClick(ClickType click) {
+        return click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT;
+    }
+
+    private static boolean isLeftClick(ClickType click) {
+        return click == ClickType.LEFT || click == ClickType.SHIFT_LEFT;
     }
 
     private static void parseLore(ItemStack itemStack, TournamentPlayer tournamentPlayer, Tournament tournament) {

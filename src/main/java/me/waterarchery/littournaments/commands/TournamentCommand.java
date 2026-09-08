@@ -155,6 +155,11 @@ public class TournamentCommand extends BaseCommand {
         tournamentHandler.reloadTournaments();
 
         List<Tournament> tournaments = tournamentHandler.getTournaments();
+        for (Tournament tournament : tournaments) {
+            if (tournament.isActive()) {
+                tournament.startFinishTask();
+            }
+        }
         database.load(tournaments);
         libs.getMessageHandler().sendLangMessage(sender, "FilesReloaded");
     }

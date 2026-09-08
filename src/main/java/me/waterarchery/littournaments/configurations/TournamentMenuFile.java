@@ -103,7 +103,7 @@ public class TournamentMenuFile extends ConfigManager {
                 "<#47D4FF>| <#CCFFEE>There is <red>%remaining_time%",
                 "<#47D4FF>| <#CCFFEE>to this tournament finish.",
                 "<#47D4FF>",
-                "<#47D4FF>| <green>Left Click To Join",
+                "<#47D4FF>| <green>Left Click To Join / View Leaderboard",
                 "<#47D4FF>| <green>Right Click To View Leaderboard"
         )));
 
@@ -141,7 +141,7 @@ public class TournamentMenuFile extends ConfigManager {
                 "<#47D4FF>| <#CCFFEE>There is <red>%remaining_time%",
                 "<#47D4FF>| <#CCFFEE>to this tournament finish.",
                 "<#47D4FF>",
-                "<#47D4FF>| <green>Left Click To Join",
+                "<#47D4FF>| <green>Left Click To Join / View Leaderboard",
                 "<#47D4FF>| <green>Right Click To View Leaderboard"
         )));
 
@@ -179,7 +179,7 @@ public class TournamentMenuFile extends ConfigManager {
                 "<#47D4FF>| <#CCFFEE>There is <red>%remaining_time%",
                 "<#47D4FF>| <#CCFFEE>to this tournament finish.",
                 "<#47D4FF>",
-                "<#47D4FF>| <green>Left Click To Join",
+                "<#47D4FF>| <green>Left Click To Join / View Leaderboard",
                 "<#47D4FF>| <green>Right Click To View Leaderboard"
         )));
 
@@ -217,7 +217,7 @@ public class TournamentMenuFile extends ConfigManager {
                 "<#47D4FF>| <#CCFFEE>There is <red>%remaining_time%",
                 "<#47D4FF>| <#CCFFEE>to this tournament finish.",
                 "<#47D4FF>",
-                "<#47D4FF>| <green>Left Click To Join",
+                "<#47D4FF>| <green>Left Click To Join / View Leaderboard",
                 "<#47D4FF>| <green>Right Click To View Leaderboard"
         )));
 
@@ -255,7 +255,7 @@ public class TournamentMenuFile extends ConfigManager {
                 "<#47D4FF>| <#CCFFEE>There is <red>%remaining_time%",
                 "<#47D4FF>| <#CCFFEE>to this tournament finish.",
                 "<#47D4FF>",
-                "<#47D4FF>| <green>Left Click To Join",
+                "<#47D4FF>| <green>Left Click To Join / View Leaderboard",
                 "<#47D4FF>| <green>Right Click To View Leaderboard"
         )));
 
@@ -293,7 +293,7 @@ public class TournamentMenuFile extends ConfigManager {
                 "<#47D4FF>| <#CCFFEE>There is <red>%remaining_time%",
                 "<#47D4FF>| <#CCFFEE>to this tournament finish.",
                 "<#47D4FF>",
-                "<#47D4FF>| <green>Left Click To Join",
+                "<#47D4FF>| <green>Left Click To Join / View Leaderboard",
                 "<#47D4FF>| <green>Right Click To View Leaderboard"
         )));
     }

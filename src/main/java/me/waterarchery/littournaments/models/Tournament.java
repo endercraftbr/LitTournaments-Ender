@@ -78,41 +78,89 @@ public class Tournament {
         }
     }
 
-    public LocalDateTime getFinishTime() {
-        LocalDate now = LocalDate.now();
+    private LocalTime getConfiguredEndTime() {
+        int hour = FileHandler.getConfig().getYml().getInt("FinishHour", 23);
+        int minute = FileHandler.getConfig().getYml().getInt("FinishMinute", 0);
+        hour = Math.max(0, Math.min(23, hour));
+        minute = Math.max(0, Math.min(59, minute));
+        return LocalTime.of(hour, minute, 59);
+    }
+
+    private LocalDateTime computeFinishTimeForDate(LocalDate date) {
+        LocalTime endTime = getConfiguredEndTime();
 
         if (timePeriod.equalsIgnoreCase("daily")) {
-            return now.atTime(23,59, 59);
+            return date.atTime(endTime);
         }
         else if (timePeriod.equalsIgnoreCase("weekly")) {
-            LocalDate endOfWeekDate = now.with(DayOfWeek.SUNDAY);
-            LocalTime endOfDayTime = LocalTime.of(23, 59, 59);
-
-            return LocalDateTime.of(endOfWeekDate, endOfDayTime);
+            LocalDate endOfWeekDate = date.with(DayOfWeek.SUNDAY);
+            return LocalDateTime.of(endOfWeekDate, endTime);
         }
         else if (timePeriod.equalsIgnoreCase("monthly")) {
-            int lastDayOfMonth = now.lengthOfMonth();
-            return now.withDayOfMonth(lastDayOfMonth).atTime(23,59, 59);
+            int lastDayOfMonth = date.lengthOfMonth();
+            return date.withDayOfMonth(lastDayOfMonth).atTime(endTime);
         }
 
         return null;
     }
 
+    private LocalDate advancePeriodDate(LocalDate date) {
+        if (timePeriod.equalsIgnoreCase("daily")) {
+            return date.plusDays(1);
+        }
+        else if (timePeriod.equalsIgnoreCase("weekly")) {
+            return date.with(DayOfWeek.SUNDAY).plusWeeks(1);
+        }
+        else if (timePeriod.equalsIgnoreCase("monthly")) {
+            LocalDate nextMonth = date.plusMonths(1);
+            return nextMonth.withDayOfMonth(nextMonth.lengthOfMonth());
+        }
+
+        return date;
+    }
+
+    private LocalDateTime resolveFinishTime() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate candidateDate = LocalDate.now();
+        LocalDateTime finishTime = computeFinishTimeForDate(candidateDate);
+
+        if (finishTime == null) return null;
+
+        while (!finishTime.isAfter(now)) {
+            candidateDate = advancePeriodDate(candidateDate);
+            finishTime = computeFinishTimeForDate(candidateDate);
+            if (finishTime == null) return null;
+        }
+
+        return finishTime;
+    }
+
+    public LocalDateTime getFinishTime() {
+        return resolveFinishTime();
+    }
+
     public Duration getRemainingTime() {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime finishTime = getFinishTime();
+        if (finishTime == null) return Duration.ZERO;
         return Duration.between(now, finishTime);
     }
 
     public void startFinishTask() {
         stopFinishTask();
 
-        LocalDateTime finishTime = getFinishTime();
+        LocalDateTime finishTime = resolveFinishTime();
+        if (finishTime == null) return;
+
         LocalDateTime now = LocalDateTime.now();
         Duration remaining = Duration.between(now, finishTime);
-        long inTicks = remaining.getSeconds() * 20L;
 
-        finishTask = Bukkit.getScheduler().runTaskLater(LitTournaments.getInstance(), this::finishTournament, inTicks);
+        if (remaining.isNegative() || remaining.isZero()) {
+            finishTask = Bukkit.getScheduler().runTask(LitTournaments.getInstance(), this::finishTournament);
+        } else {
+            long inTicks = remaining.getSeconds() * 20L;
+            finishTask = Bukkit.getScheduler().runTaskLater(LitTournaments.getInstance(), this::finishTournament, inTicks);
+        }
     }
 
     public void stopFinishTask() {

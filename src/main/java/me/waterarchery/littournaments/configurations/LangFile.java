@@ -30,7 +30,7 @@ public class LangFile extends ConfigManager {
         addDefault(ConfigPart.noComment("FilesReloaded", "<#47D4FF>All files reloaded successfully!"));
         addDefault(ConfigPart.noComment("LeaderboardUpdated", "<#CCFFEE>Leaderboard <#47D4FF>updated!"));
         addDefault(ConfigPart.noComment("NotActiveTournament", "<red>This tournament is not active!"));
-        addDefault(ConfigPart.noComment("LoadingLeaderboard", "<#47D4FF>Loading leaderboard! It can take several seconds."));
+        addDefault(ConfigPart.noComment("LoadingLeaderboard", "<#47D4FF>Carregando jogadores do placar..."));
         addDefault(ConfigPart.noComment("TournamentEndAdmin",
                 "<#CCFFEE>You have <#47D4FF>successfully finished <#CCFFEE>the tournament. It may take a <#47D4FF>few seconds to <#CCFFEE>take effect."));
         addDefault(ConfigPart.noComment("TournamentStartAdmin",

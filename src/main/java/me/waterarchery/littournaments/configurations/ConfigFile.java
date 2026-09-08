@@ -31,6 +31,14 @@ public class ConfigFile extends ConfigManager {
                 "Its in seconds.",
                 "Its the time between finish and start time between tournaments."
         )));
+        addDefault(ConfigPart.of("FinishHour", 23, Arrays.asList(
+                "Hour (0-23) when tournaments end, using the server's local time.",
+                "Applies to DAILY, WEEKLY (Sunday) and MONTHLY (last day of month) tournaments.",
+                "Example: FinishHour 23 and FinishMinute 0 ends tournaments at 23:00."
+        )));
+        addDefault(ConfigPart.of("FinishMinute", 0, Arrays.asList(
+                "Minute (0-59) when tournaments end, using the server's local time."
+        )));
         addDefault(ConfigPart.of("DisableLeaderboardWithRightClick", false, Arrays.asList(
                 "If you set this to true, it will disable leaderboard menu opening",
                 "with right clicking tournament item in /tournament gui."
