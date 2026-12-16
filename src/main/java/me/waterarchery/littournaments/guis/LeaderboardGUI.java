@@ -13,6 +13,7 @@ import com.chickennw.utils.utils.ConfigUtils;
 import me.waterarchery.littournaments.configurations.menus.LeaderboardMenuFile;
 import me.waterarchery.littournaments.models.Tournament;
 import me.waterarchery.littournaments.models.TournamentValue;
+import me.waterarchery.littournaments.utils.MenuLore;
 import me.waterarchery.littournaments.utils.PlaceholderUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -52,7 +53,8 @@ public class LeaderboardGUI extends TriumphMenuWrapper {
         List<Integer> templateSlots = parseSlots(template.getSymbol());
 
         MenuFiller filler = menuConfiguration.getFiller();
-        if (filler != null && filler.isEnabled()) {
+        if (filler != null && filler.isEnabled() && filler.getFillerItem() != null) {
+            filler.getFillerItem().setLore(MenuLore.orEmpty(filler.getFillerItem().getLore()));
             ItemStack fillerStack = menuManager.parseMenuItem(null, filler.getFillerItem(), null);
             int totalSlots = menuConfiguration.getPattern().size() * 9;
             for (int slot = 0; slot < totalSlots; slot++) {
@@ -62,6 +64,7 @@ public class LeaderboardGUI extends TriumphMenuWrapper {
         }
 
         gui.setPageSize(templateSlots.size());
+        template.setLore(MenuLore.orEmpty(template.getLore()));
         int position = 1;
         for (Map.Entry<Integer, TournamentValue> entry : tournament.getLeaderboard().getLeaderboard().entrySet()) {
             TournamentValue tournamentValue = entry.getValue();

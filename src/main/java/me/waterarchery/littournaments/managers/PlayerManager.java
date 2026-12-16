@@ -9,6 +9,7 @@ import me.waterarchery.littournaments.database.TournamentDatabase;
 import me.waterarchery.littournaments.models.JoinChecker;
 import me.waterarchery.littournaments.models.Tournament;
 import me.waterarchery.littournaments.models.TournamentPlayer;
+import me.waterarchery.littournaments.utils.TournamentScores;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.slf4j.Logger;
@@ -66,7 +67,7 @@ public class PlayerManager {
             try {
                 for (Tournament tournament : tournaments) {
                     long point = database.getPoint(player.getUUID(), tournament);
-                    if (point != -9999) {
+                    if (TournamentScores.isRegistered(point)) {
                         pointMap.put(tournament, point);
                     } else if (isJoinNow) {
                         JoinChecker joinChecker = tournament.getJoinChecker();

@@ -19,6 +19,7 @@ import me.waterarchery.littournaments.managers.TournamentManager;
 import me.waterarchery.littournaments.managers.ValueManager;
 import me.waterarchery.littournaments.models.Tournament;
 import me.waterarchery.littournaments.models.TournamentPlayer;
+import me.waterarchery.littournaments.utils.MenuLore;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -52,6 +53,7 @@ public class TournamentGUI extends TriumphMenuWrapper {
         menuConfiguration.getItems().forEach((key, menuItem) -> {
             try {
                 Tournament tournament = TournamentManager.getInstance().getTournament(key);
+                menuItem.setLore(MenuLore.orEmpty(menuItem.getLore()));
                 ItemStack itemStack = menuManager.parseMenuItem(offlinePlayer, menuItem, placeholderParser());
 
                 if (tournament != null) parseLore(itemStack, tournament);

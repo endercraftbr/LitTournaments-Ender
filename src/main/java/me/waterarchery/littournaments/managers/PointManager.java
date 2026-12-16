@@ -9,12 +9,11 @@ import me.waterarchery.littournaments.configurations.LangFile;
 import me.waterarchery.littournaments.database.TournamentDatabase;
 import me.waterarchery.littournaments.models.Tournament;
 import me.waterarchery.littournaments.models.TournamentPlayer;
+import me.waterarchery.littournaments.utils.TournamentScores;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import java.util.HashMap;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class PointManager {
 
@@ -50,10 +49,7 @@ public class PointManager {
 
                 TournamentDatabase database = TournamentDatabase.getInstance();
                 database.addPoint(uuid, tournament, point);
-
-                ConcurrentHashMap<String, Long> map = tournamentPlayer.getTournamentValueMap();
-                long currentPoint = map.getOrDefault(tournament.getIdentifier(), 0L);
-                map.replace(tournament.getIdentifier(), currentPoint + point);
+                TournamentScores.incrementMap(tournamentPlayer.getTournamentValueMap(), tournament.getIdentifier(), point);
             });
         } else if (tournamentPlayer.isLoading()) {
             Player player = Bukkit.getPlayer(uuid);
